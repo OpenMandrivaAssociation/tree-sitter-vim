@@ -1,105 +1,64 @@
 %define     _disable_lto    1
 %define     debug_package   %{nil}
 
-%define     tslanguage  vim
-%define     libname %mklibname tree-sitter-vim 
-%define     devname %mklibname tree-sitter-vim 
+%define     tslanguage vim
+%define     libname %mklibname tree-sitter-vim
+%define     queryname tree-sitter-vim-queries
 
-Name:       %{libname} 
-Version:    0.4.0 
+Name:       tree-sitter-vim
+Version:    0.8.1
 Release:    1
-SOURCE0:    https://github.com/neovim/tree-sitter-vim/archive/v%{version}.tar.gz
-Summary:    Tree-sitter VIM parser library   
-URL:        https://github.com/neovim/tree-sitter-vim
-License:    MIT 
+Source0:    https://github.com/tree-sitter-grammars/tree-sitter-vim/releases/download/v%{version}/tree-sitter-vim.tar.gz
+Summary:    Tree-sitter VIM parser library
+URL:        https://github.com/tree-sitter-grammars/tree-sitter-vim
+License:    MIT
 Group:      System/Libraries/C_C++
 
-Provides:   %{libname} = %{EVRD}
+BuildRequires: tree-sitter_cli >= 0.26.6
+
+Recommends: %{queryname} = %{EVRD}
 
 %description
-Tree-sitter VIM parser library
+Query files for Tree-sitter VIM parser library.
 
-# ───────────────────────────────────────────────────────────────────────────── #
-%package    static 
+%package -n %{libname}
+Summary: Tree-sitter VIM parser library
+Group: System/Libraries/C_C++
+Requires: %{name} = %{EVRD}
 
-Summary:    Tree-sitter VIM parser static library 
-
-%description static
-Tree-sitter VIM parser static library
-
-# ───────────────────────────────────────────────────────────────────────────── #
-
-%package    devel
-Summary:    Development files for %{name}
-Requires:   %{libname} = %{EVRD}
-
-%description devel
-Development files (Headers etc.) for %{name}
-
-# ───────────────────────────────────────────────────────────────────────────── #
+%description -n %{libname}
+Tree-sitter VIM parser library.
 
 %prep
-%setup -c
-
-mv tree-sitter-%{tslanguage}-%{version}/* .
-
-
-# ───────────────────────────────────────────────────────────────────────────── #
+%autosetup -c -p1
+tree-sitter generate src/grammar.json
 
 %build
-%make_build \
-        CC="%{__cc}" \
-        CFLAGS="%{optflags}" \
-        LDFLAGS="%{build_ldflags}" \
-        PREFIX="%{_prefix}" \
-        LIBDIR="%{_libdir}" 
+export CC="%{__cc}"
+export CFLAGS="%{optflags}"
+export LDFLAGS="%{build_ldflags}"
 
-
-# ───────────────────────────────────────────────────────────────────────────── #
+tree-sitter build --output libtree-sitter-vim.so
 
 %install
-%make_install \
-        CC="%{__cc}" \
-        CFLAGS="%{optflags}" \
-        LDFLAGS="%{build_ldflags}" \
-        PREFIX="%{_prefix}" \
-        LIBDIR="%{_libdir}" 
+install -Dm755 libtree-sitter-vim.so \
+    %{buildroot}%{_libdir}/libtree-sitter-vim.so
 
 install -d %{buildroot}%{_libdir}/tree_sitter
 
+ln -s ../libtree-sitter-vim.so \
+    %{buildroot}%{_libdir}/tree_sitter/vim.so
 
-libs=$(ls "%{buildroot}%{_libdir}" | \
-    sed "/libtree-sitter-%{tslanguage}[^.]*\.so\.[0-9][0-9]*$/!d")
+install -d %{buildroot}%{_datadir}/tree-sitter/queries/vim
 
-# Create symlink in tree_sitter directory to be used by Neovim  
-for lib in $libs; do
-    shortname=$(echo "$lib" | sed "s/libtree-sitter-\(%{tslanguage}[^.]*\).*$/\1/")
-    ln -s -r "%{buildroot}%{_libdir}/${lib}" \
-        "%{buildroot}%{_libdir}/tree_sitter/${shortname}.so"
-done
+install -m644 queries/vim/*.scm \
+    %{buildroot}%{_datadir}/tree-sitter/queries/vim/
 
-
-
-# ───────────────────────────────────────────────────────────────────────────── #
-
-%files 
-%{_libdir}/*.so.*
-%{_libdir}/tree_sitter/*.so
-%license  LICENSE*
+%files
+%license LICENSE*
 %doc README*
+%{_datadir}/tree-sitter/queries/vim/
 
-# ───────────────────────────────────────────────────────────────────────────── #
-
-%files devel
-%{_includedir}/*
-%{_libdir}/*.so
-%{_libdir}/pkgconfig/*
-%license  LICENSE*
-%doc    README*
-
-# ───────────────────────────────────────────────────────────────────────────── #
-
-%files static
-%{_libdir}/libtree-sitter-vim*.a
-
-
+%files -n %{libname}
+%{_libdir}/libtree-sitter-vim.so
+%{_libdir}/tree_sitter/vim.so
